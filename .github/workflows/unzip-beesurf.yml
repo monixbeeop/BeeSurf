@@ -1,0 +1,61 @@
+name: Unzip BeeSurf Source Code
+
+on:
+  push:
+    paths:
+      - 'BeeSurf-Real-Web-Firefox-Addons.zip'
+  workflow_dispatch:
+    inputs:
+      zip_path:
+        description: 'জিপ ফাইলের পাথ (যেমন: BeeSurf-Real-Web-Firefox-Addons.zip)'
+        required: true
+        default: 'BeeSurf-Real-Web-Firefox-Addons.zip'
+      delete_zip_after:
+        description: 'আনজিপ শেষে জিপ ফাইলটি মুছে ফেলবেন?'
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify zip file exists
+        id: check_zip
+        run: |
+          ZIP_FILE="${{ github.event.inputs.zip_path || 'BeeSurf-Real-Web-Firefox-Addons.zip' }}"
+          if [ ! -f "$ZIP_FILE" ]; then
+            echo "::error::Zip file not found: $ZIP_FILE"
+            exit 1
+          fi
+          echo "zip_file=$ZIP_FILE" >> "$GITHUB_OUTPUT"
+
+      - name: Unzip archive into repository root
+        run: |
+          ZIP_FILE="${{ steps.check_zip.outputs.zip_file }}"
+          # -o দিয়ে আগের ফাইলগুলো আপডেট/ওভাররাইট হবে
+          unzip -o "$ZIP_FILE" -d .
+
+      - name: Remove zip file (optional)
+        if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.delete_zip_after == 'true' }}
+        run: |
+          rm -f "${{ steps.check_zip.outputs.zip_file }}"
+
+      - name: Commit and push extracted files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "কোনো নতুন পরিবর্তন পাওয়া যায়নি।"
+          else
+            git commit -m "chore: extract BeeSurf Firefox Add-ons source code"
+            git push
+          fi
